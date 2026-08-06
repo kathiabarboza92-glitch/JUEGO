@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>El Tesoro de Alejandro Magno</title>
+<style>
+  :root{
+    --forest1: #1f3d2b;
+    --forest2: #2f5c3c;
+    --path: #6b8f4e;
+    --gold: #e8c547;
+    --sky1: #16233a;
+    --sky2: #3b5a4f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: 'Georgia', 'Trebuchet MS', serif;
+    background: linear-gradient(180deg, var(--sky1), var(--sky2));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    color: #f5e6c8;
+    padding: 16px;
+  }
+  h1 {
+    margin: 8px 0 4px;
+    text-align: center;
+    letter-spacing: 1px;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+    font-size: 1.6rem;
+  }
+  .subtitle {
+    margin: 0 0 12px;
+    opacity: 0.85;
+    font-size: 0.9rem;
+    text-align: center;
+    max-width: 600px;
+  }
+  #hud {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    background: rgba(0,0,0,0.35);
+    padding: 8px 16px;
+    border-radius: 10px;
+    margin-bottom: 10px;
+    border: 1px solid rgba(232,197,71,0.4);
+    flex-wrap: wrap;
+    justify-content: center;
+    position: sticky;
+    top: 0;
+    z-index: 30;
+  }
+  #hud span { font-weight: bold; color: var(--gold); }
+  #items-list {
+    display: flex;
+    gap: 6px;
+    font-size: 1.3rem;
+  }
+  .item-slot {
+    opacity: 0.25;
+    filter: grayscale(1);
+    transition: all 0.3s;
+  }
+  .item-slot.collected {
+    opacity: 1;
+    filter: none;
+    transform: scale(1.15);
+  }
+  #viewport {
+    position: relative;
+    width: min(94vw, 900px);
+    height: min(65vh, 560px);
+    border: 6px solid #2a1d10;
+    border-radius: 12px;
+    overflow: auto;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5), inset 0 0 60px rgba(0,0,0,0.2);
+    background: #1a2e1d;
+  }
+  #game-container {
+    position: relative;
+    width: 1800px;
+    height: 1100px;
+    background:
+      radial-gradient(circle at 15% 20%, rgba(255,255,255,0.04), transparent 40%),
+      radial-gradient(circle at 80% 70%, rgba(255,255,255,0.03), transparent 40%),
+      linear-gradient(180deg, var(--forest1), var(--forest2));
+    background-size: cover;
+  }
+  .tree {
+    position: absolute;
+    font-size: 2.6rem;
+    opacity: 0.9;
+    filter: drop-shadow(0 4px 4px rgba(0,0,0,0.5));
+    pointer-events: none;
+  }
+  .bush {
+    position: absolute;
+    font-size: 1.8rem;
+    opacity: 0.85;
+    pointer-events: none;
+  }
+  .path-marker {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    background-image: radial-gradient(circle, rgba(107,143,78,0.15) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+  }
+  #castle {
+    position: absolute;
+    width: 140px;
+    text-align: center;
+    font-size: 4.5rem;
+    line-height: 1;
+    filter: drop-shadow(0 6px 8px rgba(0,0,0,0.6));
+    right: 60px;
+    top: 60px;
+  }
+  #castle .label {
+    font-size: 0.75rem;
+    color: #fff8e0;
+    background: rgba(0,0,0,0.45);
+    padding: 3px 8px;
+    border-radius: 6px;
+    margin-top: 4px;
+    display: inline-block;
+  }
+  .item {
+    position: absolute;
+    font-size: 2.1rem;
+    cursor: default;
+    user-select: none;
+    filter: drop-shadow(0 3px 3px rgba(0,0,0,0.5));
+    animation: float 2.2s ease-in-out infinite;
+    z-index: 4;
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+  #player {
+    position: absolute;
+    font-size: 2.3rem;
+    transition: left 0.05s linear, top 0.05s linear;
+    filter: drop-shadow(0 3px 4px rgba(0,0,0,0.6));
+    z-index: 5;
+  }
+  #message {
+    margin-top: 12px;
+    min-height: 24px;
+    font-size: 0.95rem;
+    text-align: center;
+    color: var(--gold);
+    font-weight: bold;
+    text-shadow: 0 2px 3px rgba(0,0,0,0.5);
+  }
+  #controls-hint {
+    margin-top: 4px;
+    font-size: 0.78rem;
+    opacity: 0.7;
+    text-align: center;
+  }
+  .btn {
+    background: linear-gradient(180deg, var(--gold), #b8892a);
+    border: none;
+    color: #3a2a10;
+    font-weight: bold;
+    padding: 10px 20px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.95rem;
+    margin-top: 10px;
+    box-shadow: 0 3px 0 #7a5a10;
+  }
+  .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a5a10; }
+  #dpad {
+    display: none;
+    grid-template-columns: repeat(3, 54px);
+    grid-template-rows: repeat(3, 54px);
+    gap: 4px;
+    margin-top: 14px;
+  }
+  #dpad button {
+    font-size: 1.4rem;
+    border-radius: 8px;
+    border: none;
+    background: rgba(232,197,71,0.85);
+    color: #3a2a10;
+    font-weight: bold;
+  }
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 5, 20, 0.85);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    text-align: center;
+    z-index: 50;
+    padding: 20px;
+  }
+  #lore-overlay .lore-box {
+    background: linear-gradient(180deg, #3a2a15, #241708);
+    border: 2px solid var(--gold);
+    border-radius: 14px;
+    padding: 24px 28px;
+    max-width: 480px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+  }
+  #lore-overlay .lore-icon {
+    font-size: 3rem;
+    margin-bottom: 8px;
+  }
+  #lore-overlay h3 {
+    color: var(--gold);
+    margin: 4px 0 12px;
+    font-size: 1.3rem;
+  }
+  #lore-overlay p {
+    line-height: 1.5;
+    font-size: 0.95rem;
+    color: #f5e6c8;
+    margin-bottom: 16px;
+  }
+  #win-overlay h2 {
+    color: var(--gold);
+    font-size: 1.8rem;
+    margin-bottom: 8px;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.6);
+  }
+</style>
+</head>
+<body>
+
+<h1>⚔️ El Tesoro de Alejandro Magno ⚔️</h1>
+<p class="subtitle">Explora el bosque, recoge los objetos de la antigüedad y descubre su historia. Luego llévalos todos al castillo.</p>
+
+<div id="hud">
+  <div>Objetos: <span id="count">0</span> / <span id="total">6</span></div>
+  <div id="items-list"></div>
+</div>
+
+<div id="viewport">
+  <div id="game-container">
+    <div class="path-marker"></div>
+    <div id="castle">🏰<div class="label">Castillo</div></div>
+    <div id="player">🤺</div>
+  </div>
+</div>
+
+<div id="message">Usa las flechas o WASD para moverte por el bosque. El mapa es más grande que la pantalla: desplázate para explorar.</div>
+<div id="controls-hint">⬆️⬇️⬅️➡️ o W A S D — En móvil usa los botones</div>
+
+<div id="dpad">
+  <div></div><button onclick="move(0,-1)">▲</button><div></div>
+  <button onclick="move(-1,0)">◀</button><div></div><button onclick="move(1,0)">▶</button>
+  <div></div><button onclick="move(0,1)">▼</button><div></div>
+</div>
+
+<div class="overlay" id="lore-overlay">
+  <div class="lore-box">
+    <div class="lore-icon" id="lore-icon">📜</div>
+    <h3 id="lore-title"></h3>
+    <p id="lore-text"></p>
+    <button class="btn" onclick="closeLore()">Seguir explorando</button>
+  </div>
+</div>
+
+<div class="overlay" id="win-overlay">
+  <div class="lore-box">
+    <h2>¡Victoria!</h2>
+    <p>Has recogido los seis tesoros del bosque y los has llevado al castillo. Alejandro Magno, alumno de Aristóteles, conquistó desde Grecia hasta la India antes de morir en Babilonia a los 32 años, dejando un imperio que fusionó culturas griegas y orientales.</p>
+    <button class="btn" onclick="resetGame()">Jugar de nuevo</button>
+  </div>
+</div>
+
+<script>
+// posiciones en pixeles dentro del mapa de 1800x1100
+const ITEMS = [
+  {
+    emoji: '⚔️', name: 'Espada corta (xiphos)', x: 220, y: 260,
+    lore: 'Los soldados macedonios usaban la xiphos, una espada corta de doble filo, como arma secundaria tras la lanza (sarissa). Su hoja en forma de hoja permitía cortes rápidos en el combate cuerpo a cuerpo.'
+  },
+  {
+    emoji: '🛡️', name: 'Escudo de la falange', x: 1350, y: 180,
+    lore: 'La falange macedonia luchaba con escudos redondos llamados "aspis" y largas lanzas de hasta 6 metros. Esta formación cerrada de soldados fue clave en las victorias de Alejandro en Gránico e Issos.'
+  },
+  {
+    emoji: '📜', name: 'Pergamino griego', x: 600, y: 780,
+    lore: 'Alejandro fue educado por el filósofo Aristóteles, quien le enseñó filosofía, ciencia y literatura. Se dice que dormía con una copia de la Ilíada de Homero bajo la almohada durante sus campañas.'
+  },
+  {
+    emoji: '🏺', name: 'Ánfora de vino', x: 980, y: 900,
+    lore: 'Las ánforas de cerámica se usaban en toda Grecia para transportar vino y aceite de oliva. El vino era parte central de los banquetes griegos, conocidos como "symposia", donde también se debatía filosofía.'
+  },
+  {
+    emoji: '👑', name: 'Corona de laurel', x: 1500, y: 700,
+    lore: 'La corona de laurel simbolizaba la victoria y el honor en la cultura griega, otorgada a héroes y vencedores. Alejandro fundó más de 20 ciudades llamadas Alejandría en honor a sí mismo tras sus conquistas.'
+  },
+  {
+    emoji: '🪙', name: 'Moneda de Macedonia', x: 350, y: 560,
+    lore: 'Alejandro acuñó monedas de plata y oro con su imagen idealizada, algo poco común hasta entonces. Estas monedas circularon desde Grecia hasta Persia, unificando el comercio de su vasto imperio.'
+  },
+];
+
+let collected = new Set();
+let playerPos = { x: 80, y: 550 }; // pixeles absolutos dentro del mapa
+const speed = 14;
+const MAP_W = 1800, MAP_H = 1100;
+let won = false;
+
+const viewport = document.getElementById('viewport');
+const container = document.getElementById('game-container');
+const player = document.getElementById('player');
+const itemsListEl = document.getElementById('items-list');
+const countEl = document.getElementById('count');
+const totalEl = document.getElementById('total');
+const messageEl = document.getElementById('message');
+const winOverlay = document.getElementById('win-overlay');
+const loreOverlay = document.getElementById('lore-overlay');
+
+totalEl.textContent = ITEMS.length;
+
+// Decoracion de bosque (arboles y arbustos aleatorios)
+function spawnForest() {
+  const trees = ['🌲','🌳','🌴'];
+  const bushes = ['🌿','🍄','🪨','🌾'];
+  for (let i = 0; i < 55; i++) {
+    const el = document.createElement('div');
+    el.className = 'tree';
+    el.textContent = trees[Math.floor(Math.random()*trees.length)];
+    el.style.left = (Math.random()*MAP_W) + 'px';
+    el.style.top = (Math.random()*MAP_H) + 'px';
+    container.appendChild(el);
+  }
+  for (let i = 0; i < 40; i++) {
+    const el = document.createElement('div');
+    el.className = 'bush';
+    el.textContent = bushes[Math.floor(Math.random()*bushes.length)];
+    el.style.left = (Math.random()*MAP_W) + 'px';
+    el.style.top = (Math.random()*MAP_H) + 'px';
+    container.appendChild(el);
+  }
+}
+
+function renderItemsList() {
+  itemsListEl.innerHTML = ITEMS.map((it, i) =>
+    `<span class="item-slot ${collected.has(i) ? 'collected' : ''}" title="${it.name}">${it.emoji}</span>`
+  ).join('');
+}
+
+function spawnItems() {
+  ITEMS.forEach((it, i) => {
+    if (collected.has(i)) return;
+    const el = document.createElement('div');
+    el.className = 'item';
+    el.id = 'item-' + i;
+    el.textContent = it.emoji;
+    el.style.left = it.x + 'px';
+    el.style.top = it.y + 'px';
+    el.title = it.name;
+    container.appendChild(el);
+  });
+}
+
+function updatePlayerPosition() {
+  player.style.left = playerPos.x + 'px';
+  player.style.top = playerPos.y + 'px';
+  const vw = viewport.clientWidth, vh = viewport.clientHeight;
+  viewport.scrollLeft = Math.min(MAP_W - vw, Math.max(0, playerPos.x - vw/2));
+  viewport.scrollTop = Math.min(MAP_H - vh, Math.max(0, playerPos.y - vh/2));
+}
+
+function distance(ax, ay, bx, by) {
+  return Math.sqrt((ax - bx) ** 2 + (ay - by) ** 2);
+}
+
+let loreOpen = false;
+
+function showLore(item) {
+  loreOpen = true;
+  document.getElementById('lore-icon').textContent = item.emoji;
+  document.getElementById('lore-title').textContent = item.name;
+  document.getElementById('lore-text').textContent = item.lore;
+  loreOverlay.style.display = 'flex';
+}
+
+function closeLore() {
+  loreOpen = false;
+  loreOverlay.style.display = 'none';
+}
+
+function checkCollisions() {
+  if (loreOpen || won) return;
+  ITEMS.forEach((it, i) => {
+    if (collected.has(i)) return;
+    if (distance(playerPos.x, playerPos.y, it.x, it.y) < 55) {
+      collected.add(i);
+      const el = document.getElementById('item-' + i);
+      if (el) el.remove();
+      renderItemsList();
+      countEl.textContent = collected.size;
+      messageEl.textContent = `¡Recogiste: ${it.name}! (${collected.size}/${ITEMS.length})`;
+      showLore(it);
+    }
+  });
+
+  const castleX = MAP_W - 130, castleY = 120;
+  if (distance(playerPos.x, playerPos.y, castleX, castleY) < 90) {
+    if (collected.size === ITEMS.length && !won) {
+      won = true;
+      winOverlay.style.display = 'flex';
+    } else if (collected.size < ITEMS.length) {
+      messageEl.textContent = `Aún te faltan objetos por recoger (${collected.size}/${ITEMS.length}) antes de entrar al castillo.`;
+    }
+  }
+}
+
+function move(dx, dy) {
+  if (won || loreOpen) return;
+  playerPos.x = Math.min(MAP_W - 20, Math.max(20, playerPos.x + dx * speed));
+  playerPos.y = Math.min(MAP_H - 20, Math.max(20, playerPos.y + dy * speed));
+  updatePlayerPosition();
+  checkCollisions();
+}
+
+const keyMap = {
+  ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
+  w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0],
+  W: [0, -1], S: [0, 1], A: [-1, 0], D: [1, 0],
+};
+
+const keysPressed = new Set();
+document.addEventListener('keydown', (e) => {
+  if (keyMap[e.key]) {
+    keysPressed.add(e.key);
+    e.preventDefault();
+  }
+  if (e.key === 'Enter' && loreOpen) closeLore();
+});
+document.addEventListener('keyup', (e) => keysPressed.delete(e.key));
+
+function gameLoop() {
+  keysPressed.forEach(k => {
+    const [dx, dy] = keyMap[k];
+    move(dx, dy);
+  });
+  requestAnimationFrame(gameLoop);
+}
+
+function resetGame() {
+  collected.clear();
+  won = false;
+  loreOpen = false;
+  playerPos = { x: 80, y: 550 };
+  countEl.textContent = 0;
+  winOverlay.style.display = 'none';
+  loreOverlay.style.display = 'none';
+  messageEl.textContent = 'Usa las flechas o WASD para moverte por el bosque.';
+  document.querySelectorAll('.item').forEach(el => el.remove());
+  renderItemsList();
+  spawnItems();
+  updatePlayerPosition();
+}
+
+// init
+spawnForest();
+renderItemsList();
+spawnItems();
+updatePlayerPosition();
+requestAnimationFrame(gameLoop);
+</script>
+
+</body>
+</html>
